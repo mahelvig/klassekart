@@ -1311,7 +1311,7 @@ async function sideMedFalskSky(nettleser, url, feil) {
     }),
   );
   // integritetssjekken (SRI) ville stoppet det falske skriptet
-  await ctx.route('**/index.html', async (r) => {
+  await ctx.route('**/index.html*', async (r) => {
     const svar = await r.fetch();
     const html = (await svar.text()).replace(/\s*integrity="[^"]*"/, '');
     r.fulfill({ response: svar, body: html });
@@ -1348,6 +1348,7 @@ async function sjekkInnlogging(nettleser, url, feil) {
   await s.check('#innHusk');
   await s.click('#innKnapp');
   await s.waitForSelector('#stegKode:not([hidden])');
+  const gjenKode = await s.textContent('#kodeTekst');
   await s.check('#kodeOk');
   await s.click('#kodeFortsett');
   await s.waitForSelector('#stegSkole:not([hidden])');
@@ -1517,6 +1518,47 @@ async function sjekkInnlogging(nettleser, url, feil) {
   sjekk((await hvorErVi(s)) === 'klassene', 'innlogging uten «Forbli innlogget» virker');
   await s.reload();
   sjekk((await hvorErVi(s)) === 'innlogging', 'uten «Forbli innlogget» spørres det om passord neste gang');
+
+  /* Glemt passord med lenken fra e-posten. E-postfiltre (Microsoft Safe
+     Links) åpner lenken før læreren gjør det. Å åpne siden skal derfor ikke
+     bruke opp lenken – det skal bare knappen. */
+  const lenke = url + '?token_hash=' + encodeURIComponent('falsk:' + EPOST) + '&type=recovery';
+  const brukte = () => s.evaluate(() => JSON.parse(localStorage.getItem('falsk-supabase:brukte') || '[]').length);
+  await s.goto(lenke); // filteret
+  await s.waitForSelector('#stegLenke:not([hidden])');
+  await s.goto(lenke); // læreren
+  await s.waitForSelector('#stegLenke:not([hidden])');
+  sjekk((await brukte()) === 0, 'å åpne lenken fra e-posten bruker den ikke opp');
+  await s.click('#lenkeKnapp');
+  await s.waitForSelector('#stegPassord:not([hidden])');
+  sjekk(
+    (await s.isVisible('#pwKodeBoks')) && !s.url().includes('token_hash'),
+    'Fortsett tar læreren til feltet for gjenopprettingskoden, og lenken fjernes fra adressen',
+  );
+  await s.fill('#pwKode', ' ' + gjenKode.toLowerCase().replace(/-/g, ' ') + ' ');
+  await s.fill('#pwNy', 'et nytt og langt passord');
+  await s.fill('#pwNy2', 'et nytt og langt passord');
+  await s.click('#pwKnapp');
+  sjekk((await hvorErVi(s)) === 'klassene', 'gjenopprettingskoden låser opp kontoen med nytt passord');
+  sjekk(
+    await s.evaluate(() => Object.values(D.klasser).some((k) => k.elever.length === 26)),
+    'klassene er der etter gjenopprettingen',
+  );
+  await s.goto(lenke);
+  await s.click('#lenkeKnapp');
+  await s.waitForSelector('#lenkeKnapp[hidden]', { state: 'attached' });
+  sjekk(
+    /brukt eller utløpt/.test(await s.textContent('#lenkeStatus')),
+    'en lenke som er brukt, gir beskjed om å be om en ny',
+  );
+  // bare #-delen endres, så siden må lastes på nytt
+  await s.goto(url + '#error=access_denied&error_code=otp_expired');
+  await s.reload();
+  await s.waitForSelector('#stegInn:not([hidden])');
+  await s.waitForFunction(() => /brukt eller utløpt/.test(document.getElementById('innStatus').textContent));
+  sjekk(!s.url().includes('error_code'), 'feilen fra Supabase i adressen gir en forståelig beskjed');
+  await s.reload();
+  await hvorErVi(s);
 
   /* Glemt passord uten gjenopprettingskode («start på nytt»): klassene bare
      læreren var med i, slettes, og delte klasser forlates. Før ble de
