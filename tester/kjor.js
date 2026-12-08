@@ -1546,7 +1546,7 @@ async function sjekkInnlogging(nettleser, url, feil) {
   );
   await s.goto(lenke);
   await s.click('#lenkeKnapp');
-  await s.waitForSelector('#lenkeKnapp[hidden]');
+  await s.waitForSelector('#lenkeKnapp[hidden]', { state: 'attached' });
   sjekk(
     /brukt eller utløpt/.test(await s.textContent('#lenkeStatus')),
     'en lenke som er brukt, gir beskjed om å be om en ny',
