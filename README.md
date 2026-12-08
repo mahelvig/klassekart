@@ -16,6 +16,7 @@ Publisert på [hvemsitterhvor.no](https://hvemsitterhvor.no).
 1. Kjør `klassekart-supabase.sql` i Supabase → SQL Editor (endre e-postdomenet øverst ved behov).
 2. Sett Supabase-adressen og den publiserbare nøkkelen i `SKY` i `js/oppsett.js`. Sett samme adresse i `Content-Security-Policy` øverst i `index.html`, ellers stopper nettleseren kontakten med Supabase.
 3. Publiser repoet, for eksempel med GitHub Pages, og legg adressen inn i Supabase under Authentication → URL Configuration.
+4. I Supabase → Authentication → Emails → **Reset Password**: la lenken i e-posten gå til `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery` i stedet for `{{ .ConfirmationURL }}`. Lenken kan bare brukes én gang, og e-postfiltre som Microsoft Safe Links åpner lenker før læreren ser dem. Med denne malen åpner lenken bare siden, og den brukes først når læreren trykker «Fortsett».
 
 Den publiserbare nøkkelen er ment å ligge i nettsiden. Tilgangen styres av tilgangsreglene (RLS) i databasen.
 

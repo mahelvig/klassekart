@@ -445,6 +445,29 @@
           </div>
         </form>
 
+        <!-- Lenken i «glemt passord»-e-posten åpner bare dette steget.
+             Den brukes først når læreren trykker på knappen, så e-postfiltre
+             som åpner lenker på forhånd (Microsoft Safe Links), ikke bruker
+             den opp. -->
+        <div id="stegLenke" hidden>
+          <h2>Velg nytt passord</h2>
+          <p class="hjelp">
+            Trykk på knappen for å gå videre. Etterpå skriver du inn
+            gjenopprettingskoden og velger et nytt passord.
+          </p>
+          <div class="knapprad">
+            <button class="knapp hoved" id="lenkeKnapp" type="button">
+              Fortsett
+            </button>
+          </div>
+          <p class="status" id="lenkeStatus"></p>
+          <div class="lenker">
+            <button type="button" class="lenkeknapp" id="lenkeTilbake">
+              Til innloggingen
+            </button>
+          </div>
+        </div>
+
         <form id="stegPassord" novalidate hidden>
           <h2 id="pwTittel"></h2>
           <div id="pwGammelBoks">

@@ -196,6 +196,19 @@
     async resetPasswordForEmail() {
       return svar({});
     },
+    /* Lenken i e-posten: token_hash er «falsk:<e-post>» i testene, og
+       kan, som hos Supabase, bare brukes én gang */
+    async verifyOtp({ token_hash, type }) {
+      const brukte = les('falsk-supabase:brukte', []);
+      const b = db().brukere[String(token_hash).replace(/^falsk:/, '')];
+      if (!b || brukte.includes(token_hash))
+        return feil('Email link is invalid or has expired', 'otp_expired');
+      skriv('falsk-supabase:brukte', [...brukte, token_hash]);
+      const user = { id: b.id, email: b.email };
+      skriv(SESJON, { user });
+      varsle(type === 'recovery' ? 'PASSWORD_RECOVERY' : 'SIGNED_IN');
+      return svar({ user, session: { user } });
+    },
     onAuthStateChange(f) {
       lyttere.push(f);
       return { data: { subscription: { unsubscribe() {} } } };

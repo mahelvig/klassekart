@@ -60,7 +60,7 @@ function visInngang(steg) {
   document.querySelector('.app').hidden = true;
   $('oversikt').hidden = true;
   $('inngang').hidden = false;
-  ['stegInn', 'stegKode', 'stegPassord', 'stegSkole'].forEach(
+  ['stegInn', 'stegKode', 'stegLenke', 'stegPassord', 'stegSkole'].forEach(
     (s) => ($(s).hidden = s !== steg),
   );
 }
@@ -188,6 +188,57 @@ $('kodeFortsett').addEventListener('click', async () => {
     lukkInngang();
     visOversikt();
   } else await startSky();
+});
+
+/* ---- lenken fra «glemt passord»-e-posten ----
+   E-posten lenker til ?token_hash=…&type=recovery. Lenken kan bare brukes
+   én gang, og e-postfiltre som Microsoft Safe Links åpner lenker før
+   læreren ser dem. Derfor brukes den først når læreren trykker Fortsett:
+   filtrene åpner sider, men trykker ikke på knapper. */
+let lenkeToken = null;
+function lenkeStatus(t, varsel) {
+  $('lenkeStatus').textContent = t;
+  $('lenkeStatus').className = 'status' + (varsel ? ' varsel' : '');
+}
+function visLenkesteg(token) {
+  lenkeToken = token;
+  visInngang('stegLenke');
+  $('lenkeKnapp').hidden = false;
+  $('lenkeKnapp').disabled = false;
+  lenkeStatus('');
+  $('lenkeKnapp').focus();
+}
+$('lenkeKnapp').addEventListener('click', async () => {
+  $('lenkeKnapp').disabled = true;
+  lenkeStatus('Sjekker lenken …');
+  let r;
+  try {
+    r = await sky.klient.auth.verifyOtp({
+      token_hash: lenkeToken,
+      type: 'recovery',
+    });
+  } catch (err) {
+    // nettet: lenken er ikke brukt, så det går an å prøve igjen
+    console.error(err);
+    $('lenkeKnapp').disabled = false;
+    return lenkeStatus('Får ikke kontakt med skyen. Prøv igjen.', true);
+  }
+  history.replaceState(null, '', hjemUrl());
+  if (r.error) {
+    console.error(r.error);
+    $('lenkeKnapp').hidden = true;
+    return lenkeStatus(
+      'Lenken er brukt eller utløpt. Gå til innloggingen og be om en ny med «Glemt passordet?».',
+      true,
+    );
+  }
+  visPassordsteg('glemt');
+});
+$('lenkeTilbake').addEventListener('click', () => {
+  history.replaceState(null, '', hjemUrl());
+  visInngang('stegInn');
+  innStatus('');
+  $('innEpost').focus();
 });
 
 /* ---- nytt passord: bytte, eller etter «glemt passord» ---- */
@@ -476,7 +527,14 @@ async function laasOppAutomatisk(sesjon) {
   try {
     modus = localStorage.getItem(MODUS);
   } catch (err) {}
-  const fraGlemt = /type=recovery/.test(location.hash);
+  const sok = new URLSearchParams(location.search);
+  const token =
+    sok.get('type') === 'recovery' ? sok.get('token_hash') : null;
+  // lenker fra e-poster sendt før malen ble endret, har alt i #-delen
+  const fraGlemt = !!token || /type=recovery/.test(location.hash);
+  const lenkeFeil = new URLSearchParams(location.hash.slice(1)).get(
+    'error_code',
+  );
   if (modus === 'lokal' && !fraGlemt) return startLokal();
   if (!window.supabase) {
     visInngang('stegInn');
@@ -500,8 +558,17 @@ async function laasOppAutomatisk(sesjon) {
   )
     return;
   visInngang('stegInn');
-  if (fraGlemt) visPassordsteg('glemt');
-  else if (data.session) {
+  if (token) visLenkesteg(token);
+  else if (fraGlemt) visPassordsteg('glemt');
+  else if (lenkeFeil) {
+    // Supabase sender hit med #error_code=… når lenken ikke virket
+    history.replaceState(null, '', hjemUrl());
+    innStatus(
+      'Lenken i e-posten er brukt eller utløpt. Glemt passordet? Skriv e-postadressen og be om en ny lenke. Har du nettopp opprettet konto, kan du prøve å logge inn.',
+      true,
+    );
+    $('innEpost').focus();
+  } else if (data.session) {
     $('innEpost').value = data.session.user.email;
     innStatus('Skriv passordet for å låse opp klassene.');
     $('innPassord').focus();
